@@ -51,7 +51,7 @@ On your first day, your mentor gives you access to the staging server the old wa
 
 **SSH** opens a terminal on another computer, encrypted. In this lab the "other computer" is a second SSH server on your own machine, on port **2222**, with a user called `deploy`. It behaves exactly like a remote server.
 
-**Where am I?** Your prompt changes when you are logged in to the server:
+**Where am I?** This is the most important habit of the lab. Your prompt tells you which machine the next command runs on:
 
 ```text
 you@laptop:~/devops-lab-ssh-staging-access$      <- your machine
@@ -59,6 +59,18 @@ deploy@lab-machine:~$                             <- the server (you typed ssh .
 ```
 
 Type `exit` (or press `Ctrl+D`) to leave the server and come back to your machine.
+
+Every command block below starts with a label that says where to run it:
+
+| Label | Prompt starts with | Use it for |
+|-------|--------------------|------------|
+| **On your machine** | your own user name (`you@...`) | almost everything: `sudo`, `ssh`, `scp`, `nano` on the server's config |
+| **On the server** | `deploy@...` | only the few steps that say so (looking at `~/.ssh`, fixing its modes) |
+
+Two facts that explain most mistakes:
+
+- **`sudo` only works on your machine.** The `deploy` user is a plain account, so `sudo` there answers *"deploy is not in the sudoers file"* or *"Can't let you do that"*. If you see that, you are still logged in to the server: type `exit`.
+- **`sudo` asks for your own password, never `clippy-deploy`.** `clippy-deploy` is only the password for logging in as `deploy` over SSH. (In an OrbStack machine `sudo` usually asks for nothing; in WSL it is the password you chose when you installed Ubuntu.)
 
 **Keys instead of passwords.** `ssh-keygen` makes a **key pair**, two files:
 
@@ -71,13 +83,13 @@ The server keeps the public keys it trusts in `~/.ssh/authorized_keys` of the us
 
 **Editing files.** You will edit text files with `nano FILE` (add `sudo` in front for files owned by root): move with the arrows, type, then `Ctrl+O`, `Enter` to save and `Ctrl+X` to quit.
 
-**Two terminals.** Open a second tab now (Windows Terminal `Ctrl+Shift+T`, Mac Terminal `Cmd+T`, then enter your Ubuntu environment as usual). Terminal 1 is where you work. Terminal 2 shows the server's log.
+**Terminals.** Open a second tab now (Windows Terminal `Ctrl+Shift+T`, Mac Terminal `Cmd+T`, then enter your Ubuntu environment as usual). Terminal 1 is where you work. Terminal 2 shows the server's log and stays on your machine. In Part 3 you will open a third one, the lifeline, that stays logged in to the server.
 
 <p align="center"><img src="assets/divider.svg" alt="" width="100%"></p>
 
 ## Part 0 - Act 1: set the scene
 
-In terminal 1, go into the lab folder and start the staging server:
+**On your machine**, in terminal 1, go into the lab folder and start the staging server:
 
 ```bash
 cd devops-lab-ssh-staging-access
@@ -91,7 +103,7 @@ Staging server is up on 127.0.0.1 port 2222. User: deploy   Password: clippy-dep
 Server log: sudo tail -f /var/log/clippy-sshd.log
 ```
 
-In terminal 2, follow the server log (`tail -f` keeps printing new lines; `Ctrl+C` stops it). Keep it open for the whole lab:
+**On your machine**, in terminal 2, follow the server log (`tail -f` keeps printing new lines; `Ctrl+C` stops it). Keep it open for the whole lab:
 
 ```bash
 sudo tail -f /var/log/clippy-sshd.log
@@ -103,7 +115,7 @@ sudo tail -f /var/log/clippy-sshd.log
 
 <p align="center"><img src="assets/gifs/recon.gif?v=d2a4b117" width="640" alt="Terminal recording: the server accepts passwords and root login, and the ssh folder is world-writable"></p>
 
-**Step 1. Log in with the password.**
+**Step 1. Log in with the password** (*on your machine*: this command takes you to the server).
 
 ```bash
 ssh -p 2222 deploy@127.0.0.1
@@ -117,17 +129,17 @@ ED25519 key fingerprint is SHA256:...
 Are you sure you want to continue connecting (yes/no/[fingerprint])?
 ```
 
-Type `yes`, then the password `clippy-deploy` (nothing appears while you type it). Your prompt becomes `deploy@...`: you are on the server. Look at terminal 2: the server wrote a line about your login. What did you just do when you typed `yes`? (Look up "SSH host key fingerprint".)
+Type `yes`, then the password `clippy-deploy` (nothing appears while you type it). Your prompt becomes `deploy@...`: **you are now on the server**. Look at terminal 2: the server wrote a line about your login. What did you just do when you typed `yes`? (Look up "SSH host key fingerprint".)
 
-**Step 2. While you are on the server**, look at the `.ssh` folder of `deploy`:
+**Step 2. On the server** (prompt `deploy@...`), look at the `.ssh` folder of `deploy`:
 
 ```bash
 ls -ld ~/.ssh
 ```
 
-It shows `drwxrwxrwx ... deploy deploy ... /home/deploy/.ssh`: everybody may write in it. Remember that. Do not change it yet. Type `exit` to come back to your machine.
+It shows `drwxrwxrwx ... deploy deploy ... /home/deploy/.ssh`: everybody may write in it. Remember that. Do not change it yet. Type `exit`: the prompt must show your own name again.
 
-**Step 3. Read the server's settings** (from your machine). `sshd -T` prints the settings the server really uses; `grep` keeps only the interesting ones:
+**Step 3. Read the server's settings** (*on your machine*, it uses `sudo`). `sshd -T` prints the settings the server really uses; `grep` keeps only the interesting ones:
 
 ```bash
 sudo sshd -T -f /etc/clippy-ssh/sshd_config | grep -Ei 'passwordauth|permitroot|allowusers|x11|kbdinteractive'
@@ -151,7 +163,7 @@ Which of these would an auditor flag, and why?
 
 ## Part 2 - Build: keys instead of passwords
 
-**Step 1. Make your key pair** (on your machine):
+**Step 1. Make your key pair** (*on your machine*):
 
 ```bash
 ssh-keygen -t ed25519 -C "you@clippy"
@@ -170,7 +182,7 @@ ls -l ~/.ssh
 
 Which one is safe to share? What mode does the private key have?
 
-**Step 2. Put the public key on the server.** `ssh-copy-id` does it for you, using the password this one last time:
+**Step 2. Put the public key on the server** (*on your machine*). `ssh-copy-id` does it for you, using the password this one last time:
 
 ```bash
 ssh-copy-id -p 2222 deploy@127.0.0.1
@@ -181,7 +193,7 @@ It ends with `Number of key(s) added: 1` and `Now try logging into the machine`.
 > [!NOTE]
 > **Predict** The key is now on the server. Will `ssh -p 2222 deploy@127.0.0.1` log you in without asking for the password? Write your answer first.
 
-**Step 3. Try it.**
+**Step 3. Try it** (*on your machine*).
 
 ```bash
 ssh -p 2222 deploy@127.0.0.1
@@ -212,21 +224,26 @@ Authentication refused: bad ownership or modes for directory /home/deploy/.ssh
 > [!WARNING]
 > **Break it** Fix it the way a professional would: the server's `~/.ssh` directory must be `700` and `authorized_keys` `600`, owned by `deploy`. Why does sshd *refuse* a key when the directory is writable by others? Who could abuse that?
 
-Log in with the password one more time, fix the two modes on the server, check, and leave:
+Log in with the password one more time (*on your machine*):
 
 ```bash
 ssh -p 2222 deploy@127.0.0.1
+```
+
+Your prompt now says `deploy@...`. **On the server**, fix the two modes, check, and leave:
+
+```bash
 chmod 700 ~/.ssh
 chmod 600 ~/.ssh/authorized_keys
 ls -ld ~/.ssh ~/.ssh/authorized_keys
 exit
 ```
 
-Now `ssh -p 2222 deploy@127.0.0.1` lets you in with your key (it asks for your **passphrase**, not the server password). Passwordless login means you are done with this part.
+Back on your machine (your own prompt), `ssh -p 2222 deploy@127.0.0.1` now lets you in with your key (it asks for your **passphrase**, not the server password). Passwordless login means you are done with this part.
 
 ### A friendly name
 
-Typing `-p 2222 deploy@127.0.0.1` every time is tiring. Create your SSH client config with `nano ~/.ssh/config` and type this block:
+Typing `-p 2222 deploy@127.0.0.1` every time is tiring. **On your machine**, create your SSH client config with `nano ~/.ssh/config` and type this block:
 
 ```text
 Host clippy-staging
@@ -244,13 +261,18 @@ cp ~/.ssh/config ssh_config_snippet
 ssh clippy-staging
 ```
 
-The last line logs you in. `exit` again. **Never copy your private key into this repo.** `verify.sh` checks.
+The last line logs you in (prompt `deploy@...`). Type `exit` **now**: before Part 3 your prompt must show your own name, because Part 3 uses `sudo`. **Never copy your private key into this repo.** `verify.sh` checks.
 
 <p align="center"><img src="assets/divider.svg" alt="" width="100%"></p>
 
 ## Part 3 - Act 2: lock the door
 
-Now that the key works, turn passwords off. Open the server's configuration:
+Now that the key works, turn passwords off.
+
+> [!IMPORTANT]
+> **Everything in this part runs on your machine**, in a terminal whose prompt shows your own name (`you@...`), not `deploy@...`. The server's configuration file lives on your computer and needs `sudo`, which the `deploy` user does not have. Still logged in to the server? Type `exit` first. The only `deploy@...` terminal you need is the lifeline in step 1 below, and you never type commands in it.
+
+**On your machine**, open the server's configuration (if `sudo` asks for a password, it is your own, not `clippy-deploy`):
 
 ```bash
 sudo nano /etc/clippy-ssh/sshd_config
@@ -267,20 +289,20 @@ AllowUsers deploy
 
 **The safe order is what this part trains.** A broken SSH config can lock you out of a real server for good, so:
 
-1. **Keep a session open.** In a new terminal tab, run `ssh clippy-staging` and leave it logged in: it is your lifeline.
-2. **Test the new config before applying it.** No output means it is valid:
+1. **Keep a session open.** Open a **new terminal tab** (terminal 3), run `ssh clippy-staging` and leave it logged in: it is your lifeline. Its prompt says `deploy@...`; do not type anything there. Go back to terminal 1 for the next steps.
+2. **Test the new config before applying it** (*on your machine*, terminal 1). No output means it is valid:
 
 ```bash
 sudo sshd -t -f /etc/clippy-ssh/sshd_config
 ```
 
-3. **Reload without dropping sessions** (`HUP` asks the server to re-read its config; the PID comes from a file):
+3. **Reload without dropping sessions** (*on your machine*; `HUP` asks the server to re-read its config; the PID comes from a file):
 
 ```bash
 sudo kill -HUP $(cat /run/clippy-sshd.pid)
 ```
 
-4. **Open a second session** (`ssh clippy-staging`) and confirm you can still log in before you close the first one.
+4. **Open a second session** (a fourth tab, `ssh clippy-staging`) and confirm you can still log in before you close the lifeline. Close the extra tabs with `exit` when you are done.
 
 > [!NOTE]
 > **Predict** A bot tries the right password: `ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no -p 2222 deploy@127.0.0.1`. Will it get in? Try it and read the error.
@@ -306,7 +328,7 @@ deploy@127.0.0.1: Permission denied (publickey).
 
 The release file is `release/clippy-1.4.0.tar.gz` in this repo (`setup.sh` made it).
 
-**Step 1. Copy it to the server** with `scp` ("secure copy"). The destination `clippy-staging:uploads/` means "the folder `uploads` in deploy's home on the server called clippy-staging":
+**Step 1. Copy it to the server** (*on your machine*, in the lab folder) with `scp` ("secure copy"). The destination `clippy-staging:uploads/` means "the folder `uploads` in deploy's home on the server called clippy-staging":
 
 ```bash
 scp release/clippy-1.4.0.tar.gz clippy-staging:uploads/
@@ -339,7 +361,7 @@ Compare the `sent ... bytes` line of the two runs. What does the second run do d
 
 The server runs an internal dashboard on `127.0.0.2:9000`, meant only for people on the private network. Pretend you cannot reach that address from your laptop (do not curl it directly).
 
-An SSH **tunnel** carries traffic through your SSH connection: here, "port 8000 on my machine leads to `127.0.0.2:9000` as seen from the server". `-f` sends SSH to the background, `-N` means "no remote command, just the tunnel", `-L` is the port mapping:
+Everything in this part runs **on your machine**. An SSH **tunnel** carries traffic through your SSH connection: here, "port 8000 on my machine leads to `127.0.0.2:9000` as seen from the server". `-f` sends SSH to the background, `-N` means "no remote command, just the tunnel", `-L` is the port mapping:
 
 ```bash
 ssh -f -N -L 8000:127.0.0.2:9000 clippy-staging
@@ -360,6 +382,8 @@ You should see `Clippy internal dashboard. Secret token: dash-...` (your token d
 >
 > | You see | It means | Do this |
 > |---------|----------|---------|
+> | `deploy is not in the sudoers file` or `Can't let you do that` | you typed `sudo` while logged in to the server (prompt `deploy@...`) | `exit` until the prompt shows your own name, then run the command again |
+> | `sudo` asks for a password and `clippy-deploy` is refused | `sudo` wants **your own** Ubuntu password; `clippy-deploy` is only for logging in as `deploy` | type your own password (WSL: the one you chose at install; OrbStack: it normally asks for none) |
 > | `Connection refused` on port 2222 | the lab server is not running | `sudo ./setup.sh` (it starts over: redo the key steps) |
 > | `WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!` | you ran `setup.sh` again and the server is "new" | `ssh-keygen -R "[127.0.0.1]:2222"`, then connect again |
 > | `Bad owner or permissions on /home/you/.ssh/config` | your config file is readable by others | `chmod 600 ~/.ssh/config` |
