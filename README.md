@@ -386,6 +386,7 @@ You should see `Clippy internal dashboard. Secret token: dash-...` (your token d
 > | `sudo` asks for a password and `clippy-deploy` is refused | `sudo` wants **your own** Ubuntu password; `clippy-deploy` is only for logging in as `deploy` | type your own password (WSL: the one you chose at install; OrbStack: it normally asks for none) |
 > | `Connection refused` on port 2222 | the lab server is not running | `sudo ./setup.sh` (it starts over: redo the key steps) |
 > | `WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!` | you ran `setup.sh` again and the server is "new" | `ssh-keygen -R "[127.0.0.1]:2222"`, then connect again |
+> | `verify.sh` says `ssh_config_snippet lacks ...` or the file is missing | the copy is missing, stale or made in another folder | from the lab folder (`cd ~/devops-lab-ssh-staging-access`) run `cp ~/.ssh/config ssh_config_snippet` again after editing; `cat -A ssh_config_snippet` shows odd characters |
 > | `Bad owner or permissions on /home/you/.ssh/config` | your config file is readable by others | `chmod 600 ~/.ssh/config` |
 > | you locked yourself out after Part 3 | the config has a mistake and no session is open | `sudo nano /etc/clippy-ssh/sshd_config`, fix it, `sudo sshd -t -f /etc/clippy-ssh/sshd_config`, then reload |
 > | `bind [127.0.0.1]:8000: Address already in use` | an old tunnel is still open | `pkill -f 'ssh -f -N -L 8000'` and try again |

@@ -38,7 +38,18 @@ check "clippy-1.4.0.tar.gz arrived in ~deploy/uploads intact"  bash -c "[ \"\$(s
 info "tunnel.txt contains the dashboard secret"                bash -c "grep -q \"\$(cat /var/lib/clippy-ssh/token)\" tunnel.txt"
 
 echo "== Hygiene =="
-check "ssh_config_snippet has Host, HostName, Port 2222, User and IdentityFile" bash -c "f=ssh_config_snippet; grep -qi '^Host clippy-staging' \$f && grep -qi HostName \$f && grep -qi 'Port 2222' \$f && grep -qi 'User deploy' \$f && grep -qi IdentityFile \$f"
+snippet_missing() {  # prints what ssh_config_snippet lacks (nothing = fine); spaces, tabs, = and indents are all accepted
+  local f=ssh_config_snippet m=""
+  [ -s "$f" ] || { echo "the file ssh_config_snippet is missing or empty in $(pwd) (run: cp ~/.ssh/config ssh_config_snippet from the repo folder)"; return; }
+  grep -Eqi '^[[:space:]]*Host[[:space:]=]+clippy-staging([[:space:]]|$)' "$f" || m="$m 'Host clippy-staging'"
+  grep -Eqi '^[[:space:]]*HostName[[:space:]=]+[^[:space:]]' "$f"            || m="$m HostName"
+  grep -Eqi '^[[:space:]]*Port[[:space:]=]+2222([[:space:]]|$)' "$f"         || m="$m 'Port 2222'"
+  grep -Eqi '^[[:space:]]*User[[:space:]=]+deploy([[:space:]]|$)' "$f"       || m="$m 'User deploy'"
+  grep -Eqi '^[[:space:]]*IdentityFile[[:space:]=]+[^[:space:]]' "$f"        || m="$m IdentityFile"
+  [ -z "$m" ] || echo "ssh_config_snippet lacks:$m (copy again after editing: cp ~/.ssh/config ssh_config_snippet)"
+}
+check "ssh_config_snippet has Host, HostName, Port 2222, User and IdentityFile" bash -c "[ -z \"\$($(declare -f snippet_missing); snippet_missing)\" ]"
+_sm="$(snippet_missing)"; [ -z "$_sm" ] || echo "      -> $_sm"
 check "no private key was committed to this repository"         bash -c "! grep -rlE '^-----BEGIN [A-Z ]*PRIVATE KEY-----' . --exclude-dir=.git"
 
 echo
