@@ -788,3 +788,26 @@ PASS  no private key was committed to this repository
 
 ALL CHECKS PASSED (15/15)
 ```
+
+### Teardown
+
+```console
+$ sudo ./teardown.sh
+Lab environment removed. (Your own keys in ~/.ssh were not touched.)
+$ nano ~/.ssh/config
+$ ssh-keygen -R "[127.0.0.1]:2222"
+# Host [127.0.0.1]:2222 found: line 4
+/home/dev-delorian/.ssh/known_hosts updated.
+Original contents retained as /home/dev-delorian/.ssh/known_hosts.old
+$ sudo ./verify-teardown.sh
+PASS  user deploy is gone
+PASS  the lab SSH daemon is not running (port 2222 free)
+PASS  the private dashboard is stopped
+PASS  /etc/clippy-ssh is gone
+PASS  /var/lib/clippy-ssh is gone
+PASS  your ~/.ssh/config no longer has the clippy-staging block
+PASS  your known_hosts no longer lists [127.0.0.1]:2222
+PASS  no tunnel to the lab dashboard is left open (port 8000)
+
+TEARDOWN VERIFIED (8/8)
+```
