@@ -1,0 +1,6 @@
+Host clippy-staging
+    HostName 127.0.0.1
+    Port 2222
+    User deploy
+    IdentityFile ~/.ssh/id_ed25519
+    IdentitiesOnly yes
